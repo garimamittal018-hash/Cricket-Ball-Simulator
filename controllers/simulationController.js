@@ -2,108 +2,238 @@ const Match = require('../models/Match');
 
 const activeSimulations = new Map();
 
-exports.startSimulation = async (req, res) => {
+const getRandomDelivery = () => {
+    const chance = Math.random();
+
+    // Wide
+    if (chance < 0.04) {
+        return {
+            runs: 0,
+            totalRuns: 1,
+            extraType: 'WIDE',
+            legalBall: false,
+            isWicket: false,
+            wicketType: null
+        };
+    }
+
+    // No ball
+    if (chance < 0.07) {
+        const runs = [0, 1, 2, 4, 6][Math.floor(Math.random() * 5)];
+
+        return {
+            runs,
+            totalRuns: runs + 1,
+            extraType: 'NO_BALL',
+            legalBall: false,
+            isWicket: false,
+            wicketType: null
+        };
+    }
+
+    // Bye
+    if (chance < 0.09) {
+        const runs = [1, 2, 3, 4][Math.floor(Math.random() * 4)];
+
+        return {
+            runs: 0,
+            totalRuns: runs,
+            extraType: 'BYE',
+            legalBall: true,
+            isWicket: false,
+            wicketType: null
+        };
+    }
+
+    // Leg bye
+    if (chance < 0.11) {
+        const runs = [1, 2, 3][Math.floor(Math.random() * 3)];
+
+        return {
+            runs: 0,
+            totalRuns: runs,
+            extraType: 'LEG_BYE',
+            legalBall: true,
+            isWicket: false,
+            wicketType: null
+        };
+    }
+
+    // Normal delivery
+    const isWicket = Math.random() < 0.05;
+
+    if (isWicket) {
+        const wicketTypes = ['BOWLED', 'CAUGHT', 'LBW', 'RUN_OUT'];
+
+        return {
+            runs: 0,
+            totalRuns: 0,
+            extraType: null,
+            legalBall: true,
+            isWicket: true,
+            wicketType: wicketTypes[
+                Math.floor(Math.random() * wicketTypes.length)
+            ]
+        };
+    }
+
+    const runs = [0, 1, 2, 3, 4, 6][
+        Math.floor(Math.random() * 6)
+    ];
+
+    return {
+        runs,
+        totalRuns: runs,
+        extraType: null,
+        legalBall: true,
+        isWicket: false,
+        wicketType: null
+    };
+};
+
+const startSimulation = async (req, res) => {
     try {
         const { id } = req.params;
+
         const match = await Match.findById(id);
 
         if (!match) {
-            return res.status(404).json({ message: 'Match not found' });
+            return res.status(404).json({
+                message: 'Match not found'
+            });
         }
 
         if (match.status === 'COMPLETED') {
-            return res.status(400).json({ message: 'Match already completed' });
+            return res.status(400).json({
+                message: 'Match is already completed'
+            });
         }
 
         if (activeSimulations.has(id)) {
-            return res.status(400).json({ message: 'Simulation already running' });
+            return res.status(400).json({
+                message: 'Simulation is already running'
+            });
         }
 
         const io = req.app.get('io');
 
-        const timer = setInterval(async () => {
+        const interval = setInterval(async () => {
             try {
                 const currentMatch = await Match.findById(id);
 
                 if (!currentMatch || currentMatch.status === 'COMPLETED') {
-                    clearInterval(timer);
+                    clearInterval(interval);
                     activeSimulations.delete(id);
                     return;
                 }
 
-                if (currentMatch.balls >= currentMatch.totalOvers * 6 ||
-                    currentMatch.wickets >= 10) {
-                    currentMatch.status = 'COMPLETED';
-                    await currentMatch.save();
-                    clearInterval(timer);
-                    activeSimulations.delete(id);
-                    io.emit('matchCompleted', currentMatch);
-                    return;
-                }
+                const delivery = getRandomDelivery();
 
-                const isWicket = Math.random() < 0.08;
-                const possibleRuns = [0, 1, 2, 3, 4, 6];
-                const runs = isWicket ? 0 :
-                    possibleRuns[Math.floor(Math.random() * possibleRuns.length)];
+                const ballNumber = currentMatch.history.length + 1;
 
-                currentMatch.runs += runs;
+                currentMatch.runs += delivery.totalRuns;
 
-                if (isWicket) {
+                if (delivery.isWicket) {
                     currentMatch.wickets += 1;
                 }
 
-                currentMatch.balls += 1;
+                if (delivery.extraType) {
+                    currentMatch.extras += delivery.totalRuns;
+                }
+
+                if (delivery.legalBall) {
+                    currentMatch.legalBalls += 1;
+                }
+
+                currentMatch.balls = currentMatch.legalBalls;
 
                 currentMatch.history.push({
-                    runs,
-                    isWicket,
-                    ballNumber: currentMatch.balls
+                    ballNumber,
+                    runs: delivery.runs,
+                    totalRuns: delivery.totalRuns,
+                    isWicket: delivery.isWicket,
+                    wicketType: delivery.wicketType,
+                    extraType: delivery.extraType,
+                    legalBall: delivery.legalBall,
+                    createdAt: new Date()
                 });
 
-                if (currentMatch.balls >= currentMatch.totalOvers * 6 ||
-                    currentMatch.wickets >= 10) {
+                const totalLegalBalls = currentMatch.totalOvers * 6;
+
+                if (
+                    currentMatch.wickets >= 10 ||
+                    currentMatch.legalBalls >= totalLegalBalls
+                ) {
                     currentMatch.status = 'COMPLETED';
                 }
 
                 await currentMatch.save();
 
-                io.emit('scoreUpdate', currentMatch);
+                io.emit('scoreUpdate', {
+                    match: currentMatch
+                });
 
                 if (currentMatch.status === 'COMPLETED') {
-                    clearInterval(timer);
+                    clearInterval(interval);
                     activeSimulations.delete(id);
-                    io.emit('matchCompleted', currentMatch);
+
+                    io.emit('matchCompleted', {
+                        match: currentMatch
+                    });
                 }
 
             } catch (error) {
-                console.error(error);
-                clearInterval(timer);
+                console.error('Simulation error:', error);
+                clearInterval(interval);
                 activeSimulations.delete(id);
             }
         }, 3000);
 
-        activeSimulations.set(id, timer);
+        activeSimulations.set(id, interval);
 
-        res.status(200).json({
-            message: 'Simulation started',
-            matchId: id
+        return res.status(200).json({
+            message: 'Simulation started successfully',
+            match
         });
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        return res.status(500).json({
+            message: error.message
+        });
     }
 };
 
-exports.stopSimulation = (req, res) => {
-    const { id } = req.params;
-    const timer = activeSimulations.get(id);
+const stopSimulation = async (req, res) => {
+    try {
+        const { id } = req.params;
 
-    if (!timer) {
-        return res.status(400).json({ message: 'Simulation is not running' });
+        if (!activeSimulations.has(id)) {
+            return res.status(400).json({
+                message: 'Simulation is not running'
+            });
+        }
+
+        clearInterval(activeSimulations.get(id));
+        activeSimulations.delete(id);
+
+        const io = req.app.get('io');
+
+        io.emit('simulationStopped', {
+            matchId: id
+        });
+
+        return res.status(200).json({
+            message: 'Simulation stopped successfully'
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
     }
+};
 
-    clearInterval(timer);
-    activeSimulations.delete(id);
-
-    res.json({ message: 'Simulation stopped successfully' });
+module.exports = {
+    startSimulation,
+    stopSimulation
 };

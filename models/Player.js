@@ -8,4 +8,4 @@ const playerSchema = new mongoose.Schema({
     matches: Number
 });
 
-module.exports = mongoose.model('Player', playerSchema);
+module.exports = mongoose.models.player || mongoose.model('Player', playerSchema);

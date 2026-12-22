@@ -10,6 +10,11 @@ body {
   color: #172033;
 }
 
+button,
+input {
+  font: inherit;
+}
+
 .app {
   min-height: 100vh;
 }
@@ -21,22 +26,23 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 15px;
 }
 
 .header h2 {
-  font-size: 24px;
+  font-size: 23px;
 }
 
 .live-status {
   color: #70f0a0;
-  font-weight: bold;
   font-size: 13px;
+  font-weight: bold;
 }
 
 .dashboard {
   max-width: 1100px;
-  margin: 40px auto;
-  padding: 0 20px;
+  margin: 35px auto;
+  padding: 0 20px 40px;
 }
 
 .dashboard h1 {
@@ -46,7 +52,87 @@ body {
 
 .subtitle {
   color: #68758a;
-  margin-bottom: 30px;
+  margin-bottom: 25px;
+}
+
+.setup-card,
+.info-card,
+.history-card {
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px #0000000d;
+}
+
+.setup-card {
+  margin-bottom: 25px;
+}
+
+.setup-card h2 {
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.form-grid input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #ccd5e0;
+  border-radius: 7px;
+  outline: none;
+}
+
+.form-grid input:focus {
+  border-color: #176b58;
+}
+
+button {
+  background: #176b58;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 7px;
+  cursor: pointer;
+  margin-right: 10px;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #10513f;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stop-button {
+  background: #b83232;
+}
+
+.stop-button:hover {
+  background: #922626;
+}
+
+.message {
+  margin-top: 15px;
+  color: #176b58;
+  font-weight: bold;
 }
 
 .score-card {
@@ -85,14 +171,6 @@ body {
   margin-top: 25px;
 }
 
-.info-card,
-.history-card {
-  background: white;
-  padding: 25px;
-  border-radius: 12px;
-  box-shadow: 0 3px 15px #0000000d;
-}
-
 .info-card h3 {
   color: #68758a;
   font-size: 15px;
@@ -116,26 +194,37 @@ body {
 
 .history-card p {
   color: #68758a;
+  padding: 7px 0;
+}
+
+.history-list {
+  max-height: 300px;
+  overflow-y: auto;
 }
 
 @media (max-width: 650px) {
   .header h2 {
-    font-size: 18px;
+    font-size: 17px;
+  }
+
+  .dashboard h1 {
+    font-size: 24px;
+  }
+
+  .form-grid,
+  .info-grid {
+    grid-template-columns: 1fr;
   }
 
   .score-card {
-    padding: 30px 10px;
+    padding: 28px 10px;
   }
 
   .team h2 {
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .score {
     font-size: 27px;
-  }
-
-  .info-grid {
-    grid-template-columns: 1fr;
   }
 }

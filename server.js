@@ -5,6 +5,9 @@ const http = require('http');
 const { Server } = require('socket.io');
 require('dotenv').config();
 
+const Match = require('./models/Match');
+
+const authRoutes = require('./routes/authRoutes');
 const matchRoutes = require('./routes/matchRoutes');
 const simulationRoutes = require('./routes/simulationRoutes');
 
@@ -14,41 +17,94 @@ const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
         origin: 'http://localhost:5173',
-        methods: ['GET', 'POST']
+        methods: ['GET', 'POST', 'PUT', 'DELETE']
     }
 });
 
 app.set('io', io);
 
-app.use(cors());
+app.use(cors({
+    origin: 'http://localhost:5173'
+}));
+
 app.use(express.json());
 
+app.use('/api/auth', authRoutes);
+app.use('/api/matches', matchRoutes);
+app.use('/api/simulations', simulationRoutes);
+
 app.get('/', (req, res) => {
-    res.json({ message: 'Cricket Ball Simulator Backend Running!' });
+    res.json({
+        message: 'Cricket Ball Simulator API is running'
+    });
 });
 
-app.use('/api/matches', matchRoutes);
-app.use('/api/simulation', simulationRoutes);
-
 io.on('connection', (socket) => {
-    console.log('Frontend connected:', socket.id);
+    console.log('User connected:', socket.id);
+
+    socket.on('joinMatch', async ({ matchId, lastBall = 0 }) => {
+        try {
+            if (!mongoose.Types.ObjectId.isValid(matchId)) {
+                return;
+            }
+
+            socket.join(matchId);
+
+            const match = await Match.findById(matchId);
+
+            if (!match) {
+                socket.emit('matchError', {
+                    message: 'Match not found'
+                });
+                return;
+            }
+
+            const missedUpdates = match.history.filter(
+                ball => ball.ballNumber > Number(lastBall)
+            );
+
+            socket.emit('missedUpdates', {
+                matchId,
+                updates: missedUpdates,
+                match
+            });
+
+        } catch (error) {
+            console.error('Socket replay error:', error);
+            socket.emit('matchError', {
+                message: 'Unable to load missed updates'
+            });
+        }
+    });
+
+    socket.on('leaveMatch', (matchId) => {
+        socket.leave(matchId);
+    });
 
     socket.on('disconnect', () => {
-        console.log('Frontend disconnected:', socket.id);
+        console.log('User disconnected:', socket.id);
     });
 });
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/cricketDB';
+const adminRoutes=require('./routes/adminRoutes');
+app.use('/api/admin',adminRoutes);
 
-mongoose.connect(MONGO_URI)
-    .then(() => {
-        console.log('MongoDB Connected Successfully');
+const predictionRoutes = require('./routes/predictionRoutes');
+app.use('/api/predictions', predictionRoutes);
 
-        server.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
-        });
-    })
-    .catch((error) => {
-        console.error('MongoDB connection error:', error.message);
+mongoose.connect(
+    process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/cricketDB'
+)
+.then(() => {
+    console.log('MongoDB connected successfully');
+
+    server.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
     });
+})
+.catch((error) => {
+    console.error('MongoDB connection error:', error);
+});
+
+module.exports = { app, server, io };
