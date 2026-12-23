@@ -1,424 +1,526 @@
-import { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
-import './App.css';
+import { useEffect, useState } from "react";
+import { io } from "socket.io-client";
+import "./App.css";
+import Chat from './chat';
+import AICommentary from './AICommentary';
 
-const API = 'http://localhost:5000/api';
-const SOCKET_URL = 'http://localhost:5000';
+const API = "http://localhost:5000/api";
+const SOCKET_URL = "http://localhost:5000";
 
 function App() {
-  const [token, setToken] = useState(
-    localStorage.getItem('cricketToken') || ''
-  );
-  const [match, setMatch] = useState(null);
-  const [teamA, setTeamA] = useState('India');
-  const [teamB, setTeamB] = useState('Australia');
-  const [overs, setOvers] = useState(20);
+  const [token, setToken] = useState(localStorage.getItem("cricketToken") || "");
+  const [page, setPage] = useState("login");
+  const [authMode, setAuthMode] = useState("login");
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [lastBall, setLastBall] = useState(0);
 
-  const [predictedWinner, setPredictedWinner] = useState('India');
-  const [predictedRuns, setPredictedRuns] = useState('');
-  const [myPredictions, setMyPredictions] = useState([]);
+  const [match, setMatch] = useState(null);
+  const [teamA, setTeamA] = useState("India");
+  const [teamB, setTeamB] = useState("Australia");
+  const [overs, setOvers] = useState(20);
+
+  const [predictedWinner, setPredictedWinner] = useState("India");
+  const [predictedRuns, setPredictedRuns] = useState(150);
+
+  const [predictions, setPredictions] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
-  const [activeTab, setActiveTab] = useState('live');
+  const [activeTab, setActiveTab] = useState("dashboard");
 
-  const headers = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`
-  };
+  const [user, setUser] = useState(null);
 
-  const apiRequest = async (url, options = {}) => {
-    const response = await fetch(`${API}${url}`, {
-      ...options,
-      headers: {
-        ...headers,
-        ...options.headers
-      }
+  async function apiRequest(endpoint, method = "GET", body = null) {
+    const headers = { "Content-Type": "application/json" };
+
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API}${endpoint}`, {
+      method,
+      headers,
+      ...(body ? { body: JSON.stringify(body) } : {})
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.message || 'Request failed');
+      throw new Error(data.message || data.error || "Something went wrong");
     }
 
     return data;
-  };
+  }
 
-  const getMatch = async (id) => {
-    const data = await apiRequest(`/matches/${id}`);
-    const currentMatch = data.match || data;
-    setMatch(currentMatch);
-    setLastBall(currentMatch.history?.length || 0);
-    return currentMatch;
-  };
+  async function handleRegister(e) {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
 
-  const loadLatestMatch = async () => {
     try {
-      const data = await apiRequest('/matches');
-      const matches = Array.isArray(data) ? data : data.matches || [];
-
-      if (matches.length > 0) {
-        const latest = matches[matches.length - 1];
-        await getMatch(latest._id || latest.id);
-      }
-    } catch (error) {
-      setMessage(error.message);
-    }
-  };
-
-  useEffect(() => {
-    if (!token) return;
-
-    localStorage.setItem('cricketToken', token);
-    loadLatestMatch();
-
-    const socket = io(SOCKET_URL);
-
-    socket.on('connect', () => {
-      if (match?._id) {
-        socket.emit('joinMatch', {
-          matchId: match._id,
-          lastBall
-        });
-      }
-    });
-
-    socket.on('scoreUpdate', (data) => {
-      const updatedMatch = data.match || data;
-      setMatch(updatedMatch);
-    });
-
-    socket.on('missedUpdates', (data) => {
-      if (data.match) setMatch(data.match);
-    });
-
-    socket.on('matchCompleted', (data) => {
-      if (data.match) setMatch(data.match);
-      setMessage('Match completed!');
-    });
-
-    socket.on('simulationStopped', () => {
-      setMessage('Simulation stopped');
-    });
-
-    socket.on('matchError', (data) => {
-      setMessage(data.message || 'Match error');
-    });
-
-    return () => socket.disconnect();
-  }, [token]);
-
-  useEffect(() => {
-    if (match?._id) {
-      setPredictedWinner(match.teamA || 'India');
-    }
-  }, [match?._id]);
-
-  const createAndStartMatch = async () => {
-    try {
-      setLoading(true);
-      setMessage('');
-
-      const data = await apiRequest('/matches', {
-        method: 'POST',
-        body: JSON.stringify({
-          teamA,
-          teamB,
-          totalOvers: Number(overs)
-        })
+      await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password })
+      }).then(async response => {
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Registration failed");
+        }
+        return data;
       });
 
-      const newMatch = data.match || data;
-      const matchId = newMatch._id || newMatch.id;
-
-      await apiRequest(`/simulations/${matchId}/start`, {
-        method: 'POST'
-      });
-
-      await getMatch(matchId);
-      setMessage('Match created and simulation started!');
+      setMessage("Registration successful! Please login.");
+      setAuthMode("login");
+      setPassword("");
     } catch (error) {
       setMessage(error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const startSimulation = async () => {
+  async function handleLogin(e) {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed");
+      }
+
+      const receivedToken = data.token || data.accessToken;
+
+      if (!receivedToken) {
+        throw new Error("Login response mein token nahi mila.");
+      }
+
+      localStorage.setItem("cricketToken", receivedToken);
+      setToken(receivedToken);
+      setUser(data.user || null);
+      setPage("dashboard");
+      setMessage("");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("cricketToken");
+    setToken("");
+    setUser(null);
+    setMatch(null);
+    setPage("login");
+    setAuthMode("login");
+    setMessage("You have been logged out.");
+  }
+
+  async function loadMatch() {
+    try {
+      const data = await apiRequest("/matches");
+      const matches = Array.isArray(data) ? data : data.matches || [];
+
+      if (matches.length > 0) {
+        const latest = matches[matches.length - 1];
+        setMatch(latest);
+        setPredictedWinner(latest.teamA || "India");
+      }
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function createMatch() {
+    try {
+      setLoading(true);
+      const data = await apiRequest("/matches", "POST", {
+        teamA,
+        teamB,
+        totalOvers: Number(overs)
+      });
+
+      const newMatch = data.match || data;
+      setMatch(newMatch);
+      setPredictedWinner(newMatch.teamA || teamA);
+
+      await apiRequest(`/simulations/${newMatch._id}/start`, "POST");
+      setMessage("Match created and simulation started!");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function startSimulation() {
     if (!match?._id) return;
 
     try {
-      await apiRequest(`/simulations/${match._id}/start`, {
-        method: 'POST'
-      });
-      setMessage('Simulation started!');
+      await apiRequest(`/simulations/${match._id}/start`, "POST");
+      setMessage("Simulation started.");
     } catch (error) {
       setMessage(error.message);
     }
-  };
+  }
 
-  const stopSimulation = async () => {
+  async function stopSimulation() {
     if (!match?._id) return;
 
     try {
-      await apiRequest(`/simulations/${match._id}/stop`, {
-        method: 'POST'
+      await apiRequest(`/simulations/${match._id}/stop`, "POST");
+      setMessage("Simulation stopped.");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function loadPredictions() {
+    try {
+      const data = await apiRequest("/predictions/my");
+      setPredictions(Array.isArray(data) ? data : data.predictions || []);
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function loadLeaderboard() {
+    try {
+      const data = await apiRequest("/predictions/leaderboard");
+      setLeaderboard(data.leaderboard || []);
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  async function submitPrediction(e) {
+    e.preventDefault();
+
+    if (!match?._id) {
+      setMessage("Please create or select a match first.");
+      return;
+    }
+
+    try {
+      await apiRequest("/predictions", "POST", {
+        matchId: match._id,
+        predictedWinner,
+        predictedRuns: Number(predictedRuns)
       });
-      setMessage('Simulation stopped!');
+
+      setMessage("Prediction submitted successfully!");
+      loadPredictions();
     } catch (error) {
       setMessage(error.message);
     }
-  };
+  }
 
-  const submitPrediction = async (event) => {
-    event.preventDefault();
+  useEffect(() => {
+    if (!token) return;
 
-    try {
-      const data = await apiRequest('/predictions', {
-        method: 'POST',
-        body: JSON.stringify({
-          matchId: match._id,
-          predictedWinner,
-          predictedRuns: Number(predictedRuns)
-        })
+    setPage("dashboard");
+    loadMatch();
+    loadPredictions();
+    loadLeaderboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !match?._id) return;
+
+    const socket = io(SOCKET_URL);
+
+    socket.on("connect", () => {
+      socket.emit("joinMatch", {
+        matchId: match._id,
+        lastBall: match.history?.length || 0
       });
+    });
 
-      setMessage(data.message || 'Prediction submitted successfully!');
-      setPredictedRuns('');
-      loadMyPredictions();
-    } catch (error) {
-      setMessage(error.message);
-    }
-  };
+    socket.on("scoreUpdate", data => {
+      const updatedMatch = data.match || data;
+      if (updatedMatch._id === match._id) {
+        setMatch(updatedMatch);
+      }
+    });
 
-  const loadMyPredictions = async () => {
-    try {
-      const data = await apiRequest('/predictions/my');
-      setMyPredictions(
-        Array.isArray(data) ? data : data.predictions || []
-      );
-    } catch (error) {
-      setMessage(error.message);
-    }
-  };
+    socket.on("missedUpdates", data => {
+      if (data.match) setMatch(data.match);
+    });
 
-  const loadLeaderboard = async () => {
-    try {
-      const data = await apiRequest('/predictions/leaderboard');
-      setLeaderboard(
-        Array.isArray(data) ? data : data.leaderboard || []
-      );
-    } catch (error) {
-      setMessage(error.message);
-    }
-  };
+    socket.on("matchCompleted", data => {
+      if (data.match) setMatch(data.match);
+      loadPredictions();
+      loadLeaderboard();
+    });
 
-  const legalBalls = match?.legalBalls ?? match?.balls ?? 0;
-  const completedOvers = Math.floor(legalBalls / 6);
-  const remainingBalls = legalBalls % 6;
-  const runRate = legalBalls > 0
-    ? ((match?.runs || 0) / (legalBalls / 6)).toFixed(2)
-    : '0.00';
+    return () => socket.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, match?._id]);
 
-  if (!token) {
+  if (!token || page !== "dashboard") {
     return (
-      <div className="app">
-        <div className="login-card">
+      <div className="auth-page">
+        <div className="auth-card">
+          <div className="brand-icon">🏏</div>
           <h1>Cricket Ball Simulator</h1>
-          <p>Enter your JWT token to access the dashboard.</p>
-          <input
-            type="password"
-            placeholder="Paste your Bearer Token"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-          />
-          <button onClick={() => {
-            localStorage.setItem('cricketToken', token);
-            window.location.reload();
-          }}>
-            Continue
-          </button>
-          <p>Get the token by logging in through your authentication API.</p>
+          <p className="subtitle">
+            Experience live cricket, predictions and leaderboard.
+          </p>
+
+          <div className="auth-tabs">
+            <button
+              className={authMode === "login" ? "selected" : ""}
+              onClick={() => {
+                setAuthMode("login");
+                setMessage("");
+              }}
+            >
+              Login
+            </button>
+            <button
+              className={authMode === "register" ? "selected" : ""}
+              onClick={() => {
+                setAuthMode("register");
+                setMessage("");
+              }}
+            >
+              Register
+            </button>
+          </div>
+
+          <form onSubmit={authMode === "login" ? handleLogin : handleRegister}>
+            {authMode === "register" && (
+              <label>
+                Full Name
+                <input
+                  type="text"
+                  placeholder="Enter your name"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+
+            <label>
+              Email Address
+              <input
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+              />
+            </label>
+
+            <label>
+              Password
+              <input
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+                minLength={6}
+              />
+            </label>
+
+            <button className="primary-btn" type="submit" disabled={loading}>
+              {loading
+                ? "Please wait..."
+                : authMode === "login"
+                ? "Login to Dashboard"
+                : "Create Account"}
+            </button>
+          </form>
+
+          {message && <p className="message">{message}</p>}
+
+          <p className="switch-text">
+            {authMode === "login"
+              ? "New here? Create an account using Register."
+              : "Already registered? Switch to Login."}
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="app">
-      <header className="header">
-        <div>
-          <h1>🏏 Cricket Ball Simulator</h1>
-          <p>Live Cricket Experience</p>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span>🏏</span>
+          <div>
+            <h2>Cricket Ball Simulator</h2>
+            <small>Live Cricket Experience</small>
+          </div>
         </div>
-        <button className="logout" onClick={() => {
-          localStorage.removeItem('cricketToken');
-          setToken('');
-        }}>
-          Logout
-        </button>
+        <button className="logout-btn" onClick={logout}>Logout</button>
       </header>
 
-      {message && <div className="message">{message}</div>}
-
-      <nav className="tabs">
-        <button
-          className={activeTab === 'live' ? 'active' : ''}
-          onClick={() => setActiveTab('live')}
-        >
-          Live Match
-        </button>
-        <button
-          className={activeTab === 'predictions' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('predictions');
-            loadMyPredictions();
-          }}
-        >
-          My Predictions
-        </button>
-        <button
-          className={activeTab === 'leaderboard' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('leaderboard');
-            loadLeaderboard();
-          }}
-        >
-          Leaderboard
-        </button>
+      <nav className="navigation">
+        {["dashboard", "predictions", "leaderboard"].map(tab => (
+          <button
+            key={tab}
+            className={activeTab === tab ? "nav-active" : ""}
+            onClick={() => {
+              setActiveTab(tab);
+              if (tab === "predictions") loadPredictions();
+              if (tab === "leaderboard") loadLeaderboard();
+            }}
+          >
+            {tab === "dashboard"
+              ? "Live Match"
+              : tab === "predictions"
+              ? "My Predictions"
+              : "Leaderboard"}
+          </button>
+        ))}
       </nav>
 
-      {activeTab === 'live' && (
-        <main>
-          <section className="card">
-            <h2>Create New Match</h2>
-            <div className="match-form">
-              <input value={teamA} onChange={(e) => setTeamA(e.target.value)} />
-              <input value={teamB} onChange={(e) => setTeamB(e.target.value)} />
-              <input
-                type="number"
-                min="1"
-                value={overs}
-                onChange={(e) => setOvers(e.target.value)}
-              />
-              <button onClick={createAndStartMatch} disabled={loading}>
-                {loading ? 'Creating...' : 'Create & Start Match'}
-              </button>
-            </div>
-          </section>
+      <main className="main-content">
+        {message && <div className="notice">{message}</div>}
 
-          {match && (
-            <>
-              <section className="score-card">
-                <span className="status">{match.status}</span>
-                <h2>{match.teamA} vs {match.teamB}</h2>
-                <div className="score">
-                  {match.runs}/{match.wickets}
-                </div>
-                <h3>
-                  Overs: {completedOvers}.{remainingBalls} / {match.totalOvers}
-                </h3>
-                <p>Run Rate: {runRate}</p>
-                <p>Extras: {match.extras || 0}</p>
-                <p>Legal Balls: {legalBalls}</p>
-                <div className="actions">
-                  <button onClick={startSimulation}>Start Simulation</button>
-                  <button className="stop" onClick={stopSimulation}>
-                    Stop Simulation
-                  </button>
-                </div>
-              </section>
+        {activeTab === "dashboard" && (
+          <>
+            <section className="welcome-section">
+              <div>
+                <p className="eyebrow">MATCH CENTER</p>
+                <h1>Live Cricket Dashboard</h1>
+                <p>Follow every ball and track your match predictions.</p>
+              </div>
+              <span className="live-pill">
+                {match?.status === "COMPLETED" ? "COMPLETED" : match?.status || "READY"}
+              </span>
+            </section>
 
-              <section className="card">
-                <h2>Ball-by-Ball Commentary</h2>
-                <div className="history">
-                  {[...(match.history || [])].reverse().map((ball, index) => (
-                    <div className="ball" key={ball._id || index}>
-                      Ball {ball.ballNumber}: {ball.isWicket
-                        ? 'WICKET'
-                        : `${ball.runs} runs`}
-                      {ball.extraType ? ` (${ball.extraType})` : ''}
+            <section className="create-panel">
+              <h3>Create New Match</h3>
+              <div className="match-form">
+                <input value={teamA} onChange={e => setTeamA(e.target.value)} placeholder="Team A" />
+                <input value={teamB} onChange={e => setTeamB(e.target.value)} placeholder="Team B" />
+                <input type="number" min="1" max="50" value={overs} onChange={e => setOvers(e.target.value)} />
+                <button className="primary-btn" onClick={createMatch} disabled={loading}>
+                  Create & Start
+                </button>
+              </div>
+            </section>
+
+            {match ? (
+              <>
+                <section className="score-card">
+                  <div className="score-heading">
+                    <div>
+                      <p className="eyebrow">CURRENT MATCH</p>
+                      <h2>{match.teamA} vs {match.teamB}</h2>
                     </div>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-        </main>
-      )}
+                    <span className="status-tag">{match.status}</span>
+                  </div>
 
-      {activeTab === 'predictions' && (
-        <main>
-          <section className="card">
-            <h2>Submit Match Prediction</h2>
+                  <div className="score-main">
+                    <div className="score-number">
+                      {match.runs ?? 0}<span>/{match.wickets ?? 0}</span>
+                    </div>
+                    <p className="overs-text">
+                      {Math.floor((match.legalBalls || match.balls || 0) / 6)}.
+                      {(match.legalBalls || match.balls || 0) % 6} Overs
+                    </p>
+                  </div>
 
-            {match && match.status === 'LIVE' ? (
-              <form onSubmit={submitPrediction}>
-                <p>
-                  Match: {match.teamA} vs {match.teamB}
-                </p>
+                  <div className="score-stats">
+                    <div><small>Run Rate</small><strong>
+                      {((match.runs || 0) / Math.max((match.legalBalls || 0) / 6, 1)).toFixed(2)}
+                    </strong></div>
+                    <div><small>Extras</small><strong>{match.extras || 0}</strong></div>
+                    <div><small>Total Overs</small><strong>{match.totalOvers || 20}</strong></div>
+                  </div>
 
-                <label>Predicted Winner</label>
-                <select
-                  value={predictedWinner}
-                  onChange={(e) => setPredictedWinner(e.target.value)}
-                >
-                  <option value={match.teamA}>{match.teamA}</option>
-                  <option value={match.teamB}>{match.teamB}</option>
-                </select>
+                  <div className="simulation-actions">
+                    <button className="primary-btn" onClick={startSimulation}>Resume / Start</button>
+                    <button className="secondary-btn" onClick={stopSimulation}>Stop Simulation</button>
+                  </div>
+                </section>
 
-                <label>Predicted Runs</label>
-                <input
-                  type="number"
-                  min="0"
-                  required
-                  value={predictedRuns}
-                  onChange={(e) => setPredictedRuns(e.target.value)}
-                  placeholder="Enter predicted runs"
-                />
-
-                <button type="submit">Submit Prediction</button>
-              </form>
+                <section className="create-panel">
+                  <h3>Make Your Prediction</h3>
+                  <form className="prediction-form" onSubmit={submitPrediction}>
+                    <label>
+                      Predicted Winner
+                      <select value={predictedWinner} onChange={e => setPredictedWinner(e.target.value)}>
+                        <option value={match.teamA}>{match.teamA}</option>
+                        <option value={match.teamB}>{match.teamB}</option>
+                      </select>
+                    </label>
+                    <label>
+                      Predicted Runs
+                      <input type="number" min="0" value={predictedRuns} onChange={e => setPredictedRuns(e.target.value)} />
+                    </label>
+                    <button className="primary-btn" type="submit">Submit Prediction</button>
+                  </form>
+                </section>
+              </>
             ) : (
-              <p>Prediction is available only when a match is LIVE.</p>
+              <section className="empty-state">
+                <h3>No match available</h3>
+                <p>Create a match to start the cricket simulation.</p>
+              </section>
             )}
-          </section>
+            {match && (
+  <>
+    <AICommentary
+      matchId={match._id}
+      token={token}
+    />
 
-          <section className="card">
-            <div className="section-heading">
-              <h2>My Predictions</h2>
-              <button onClick={loadMyPredictions}>Refresh</button>
-            </div>
+    <Chat
+      matchId={match._id}
+      token={token}
+    />
+  </>
+)}
+          </>
+        )}
 
-            {myPredictions.length === 0 ? (
-              <p>No predictions found.</p>
+        {activeTab === "predictions" && (
+          <section className="content-panel">
+            <h1>My Predictions</h1>
+            {predictions.length === 0 ? (
+              <p className="empty-text">No predictions found yet.</p>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>Match</th>
-                      <th>Winner</th>
+                      <th>Predicted Winner</th>
                       <th>Predicted Runs</th>
                       <th>Points</th>
                       <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {myPredictions.map((prediction) => (
-                      <tr key={prediction._id}>
-                        <td>
-                          {prediction.matchId?.teamA || 'Match'} vs{' '}
-                          {prediction.matchId?.teamB || ''}
-                        </td>
-                        <td>{prediction.predictedWinner}</td>
-                        <td>{prediction.predictedRuns}</td>
-                        <td>{prediction.points}</td>
-                        <td>
-                          {prediction.isEvaluated ? 'Evaluated' : 'Pending'}
-                        </td>
+                    {predictions.map((item, index) => (
+                      <tr key={item._id || index}>
+                        <td>{item.matchId?.teamA || item.match?.teamA || "Match" } vs {item.matchId?.teamB || item.match?.teamB || ""}</td>
+                        <td>{item.predictedWinner}</td>
+                        <td>{item.predictedRuns}</td>
+                        <td>{item.points ?? 0}</td>
+                        <td>{item.isEvaluated ? "Evaluated" : "Pending"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -426,19 +528,13 @@ function App() {
               </div>
             )}
           </section>
-        </main>
-      )}
+        )}
 
-      {activeTab === 'leaderboard' && (
-        <main>
-          <section className="card">
-            <div className="section-heading">
-              <h2>🏆 Leaderboard</h2>
-              <button onClick={loadLeaderboard}>Refresh</button>
-            </div>
-
+        {activeTab === "leaderboard" && (
+          <section className="content-panel">
+            <h1>Leaderboard</h1>
             {leaderboard.length === 0 ? (
-              <p>No evaluated predictions available yet.</p>
+              <p className="empty-text">No evaluated predictions yet.</p>
             ) : (
               <div className="table-wrap">
                 <table>
@@ -451,12 +547,12 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {leaderboard.map((user, index) => (
-                      <tr key={user._id || index}>
-                        <td>{user.rank || index + 1}</td>
-                        <td>{user.name || user.email || 'User'}</td>
-                        <td>{user.totalPoints ?? user.points ?? 0}</td>
-                        <td>{user.totalPredictions ?? user.predictions ?? 0}</td>
+                    {leaderboard.map((item, index) => (
+                      <tr key={item._id || index}>
+                        <td>#{item.rank || index + 1}</td>
+                        <td>{item.name || item.email || item.user?.name || "User"}</td>
+                        <td><strong>{item.totalPoints ?? item.points ?? 0}</strong></td>
+                        <td>{item.totalPredictions ?? item.predictions ?? 0}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -464,8 +560,8 @@ function App() {
               </div>
             )}
           </section>
-        </main>
-      )}
+        )}
+      </main>
     </div>
   );
 }

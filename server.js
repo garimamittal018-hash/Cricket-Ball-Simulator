@@ -10,6 +10,8 @@ const Match = require('./models/Match');
 const authRoutes = require('./routes/authRoutes');
 const matchRoutes = require('./routes/matchRoutes');
 const simulationRoutes = require('./routes/simulationRoutes');
+const chatRoutes=require('./routes/chatRoutes');
+const aiRoutes=require('./routes/aiRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -32,6 +34,8 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api/simulations', simulationRoutes);
+app.use('/api/chat',chatRoutes);
+app.use('/api/ai',aiRoutes);
 
 app.get('/', (req, res) => {
     res.json({
@@ -76,6 +80,16 @@ io.on('connection', (socket) => {
             });
         }
     });
+
+    socket.on('joinChatRoom', ({ matchId }) => {
+    if (
+        typeof matchId === 'string' &&
+        /^[0-9a-fA-F]{24}$/.test(matchId)
+    ) {
+        socket.join(`match_${matchId}`);
+        console.log(`User joined chat room: ${matchId}`);
+    }
+});
 
     socket.on('leaveMatch', (matchId) => {
         socket.leave(matchId);

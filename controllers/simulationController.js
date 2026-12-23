@@ -1,4 +1,9 @@
 const Match = require('../models/Match');
+const Commentary = require('../models/Commentary');
+
+const {
+    generateCommentary
+} = require('../services/matchAIService');
 
 const activeSimulations = new Map();
 
@@ -19,7 +24,9 @@ const getRandomDelivery = () => {
 
     // No ball
     if (chance < 0.07) {
-        const runs = [0, 1, 2, 4, 6][Math.floor(Math.random() * 5)];
+        const runs = [0, 1, 2, 4, 6][
+            Math.floor(Math.random() * 5)
+        ];
 
         return {
             runs,
@@ -33,7 +40,9 @@ const getRandomDelivery = () => {
 
     // Bye
     if (chance < 0.09) {
-        const runs = [1, 2, 3, 4][Math.floor(Math.random() * 4)];
+        const runs = [1, 2, 3, 4][
+            Math.floor(Math.random() * 4)
+        ];
 
         return {
             runs: 0,
@@ -47,7 +56,9 @@ const getRandomDelivery = () => {
 
     // Leg bye
     if (chance < 0.11) {
-        const runs = [1, 2, 3][Math.floor(Math.random() * 3)];
+        const runs = [1, 2, 3][
+            Math.floor(Math.random() * 3)
+        ];
 
         return {
             runs: 0,
@@ -59,11 +70,16 @@ const getRandomDelivery = () => {
         };
     }
 
-    // Normal delivery
+    // Normal delivery / Wicket
     const isWicket = Math.random() < 0.05;
 
     if (isWicket) {
-        const wicketTypes = ['BOWLED', 'CAUGHT', 'LBW', 'RUN_OUT'];
+        const wicketTypes = [
+            'BOWLED',
+            'CAUGHT',
+            'LBW',
+            'RUN_OUT'
+        ];
 
         return {
             runs: 0,
@@ -121,7 +137,10 @@ const startSimulation = async (req, res) => {
             try {
                 const currentMatch = await Match.findById(id);
 
-                if (!currentMatch || currentMatch.status === 'COMPLETED') {
+                if (
+                    !currentMatch ||
+                    currentMatch.status === 'COMPLETED'
+                ) {
                     clearInterval(interval);
                     activeSimulations.delete(id);
                     return;
@@ -129,7 +148,8 @@ const startSimulation = async (req, res) => {
 
                 const delivery = getRandomDelivery();
 
-                const ballNumber = currentMatch.history.length + 1;
+                const ballNumber =
+                    currentMatch.history.length + 1;
 
                 currentMatch.runs += delivery.totalRuns;
 
@@ -147,7 +167,7 @@ const startSimulation = async (req, res) => {
 
                 currentMatch.balls = currentMatch.legalBalls;
 
-                currentMatch.history.push({
+                const ball = {
                     ballNumber,
                     runs: delivery.runs,
                     totalRuns: delivery.totalRuns,
@@ -156,9 +176,12 @@ const startSimulation = async (req, res) => {
                     extraType: delivery.extraType,
                     legalBall: delivery.legalBall,
                     createdAt: new Date()
-                });
+                };
 
-                const totalLegalBalls = currentMatch.totalOvers * 6;
+                currentMatch.history.push(ball);
+
+                const totalLegalBalls =
+                    currentMatch.totalOvers * 6;
 
                 if (
                     currentMatch.wickets >= 10 ||
@@ -169,9 +192,33 @@ const startSimulation = async (req, res) => {
 
                 await currentMatch.save();
 
+                // Existing live score update
                 io.emit('scoreUpdate', {
                     match: currentMatch
                 });
+
+                // Generate and save AI commentary separately.
+                // This does not delay the next simulated ball.
+                generateCommentary(currentMatch, ball)
+                    .then(async (commentaryText) => {
+                        const savedCommentary =
+                            await Commentary.create({
+                                matchId: currentMatch._id,
+                                ballNumber,
+                                commentary: commentaryText
+                            });
+
+                        io.emit('newCommentary', {
+                            matchId: id,
+                            commentary: savedCommentary
+                        });
+                    })
+                    .catch((error) => {
+                        console.error(
+                            'AI Commentary Error:',
+                            error.message
+                        );
+                    });
 
                 if (currentMatch.status === 'COMPLETED') {
                     clearInterval(interval);
@@ -184,6 +231,7 @@ const startSimulation = async (req, res) => {
 
             } catch (error) {
                 console.error('Simulation error:', error);
+
                 clearInterval(interval);
                 activeSimulations.delete(id);
             }
