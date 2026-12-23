@@ -396,6 +396,11 @@ function App() {
       <main className="main-content">
         {message && <div className="notice">{message}</div>}
 
+        {loading && (
+    <div className="loading-message" role="status">
+        Loading, please wait...
+    </div>
+)}
         {activeTab === "dashboard" && (
           <>
             <section className="welcome-section">

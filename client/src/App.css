@@ -455,3 +455,142 @@ th {
   color: #b42318;
   font-size: 13px;
 }
+/* M6 - Responsive UI */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
+@media (max-width: 768px) {
+    .dashboard,
+    .main-content,
+    .content-panel {
+        width: 100%;
+        padding: 12px;
+    }
+
+    .match-form,
+    .prediction-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .chat-panel,
+    .ai-panel {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    body {
+        font-size: 14px;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    h2 {
+        font-size: 19px;
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+        max-width: 100%;
+        min-height: 42px;
+    }
+
+    .chat-messages {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+}
+/* M6 - Loading and accessibility */
+
+.loading-message {
+    padding: 14px;
+    margin: 12px 0;
+    text-align: center;
+    background: #e8f1ff;
+    color: #174ea6;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.notice-message {
+    padding: 12px 16px;
+    margin: 12px 0;
+    border-radius: 8px;
+    background: #fff3cd;
+    color: #664d03;
+    border: 1px solid #ffecb5;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .main-content {
+        padding: 12px;
+        width: 100%;
+    }
+
+    .score-card,
+    .create-panel,
+    .content-panel,
+    .chat-panel {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .match-form,
+    .prediction-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+}
