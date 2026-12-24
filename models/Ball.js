@@ -16,6 +16,7 @@ const ballSchema = new mongoose.Schema({
     totalWickets: Number,
     overs: String,
     runRate: Number,
+    commentary: String,
     next: Object
 });
 

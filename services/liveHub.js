@@ -25,6 +25,18 @@ function broadcast(ball) {
         else send(client, ball);
     }
 }
+// Extra messages (commentary, chat) that are not balls
+function notify(matchId, message) {
+    for (const client of clients) {
+        if (client.matchId === matchId && client.ws.readyState === 1) {
+            client.ws.send(JSON.stringify(message));
+        }
+    }
+}
+
+function viewers(matchId) {
+    return [...clients].filter((client) => client.matchId === matchId).length;
+}
 
 async function onConnection(ws, url) {
     const since = url.searchParams.get('since');
@@ -71,4 +83,4 @@ async function getBalls(req, res) {
     }
 }
 
-module.exports = { attach, broadcast, getBalls };
+module.exports = { attach, broadcast, getBalls, notify, viewers };

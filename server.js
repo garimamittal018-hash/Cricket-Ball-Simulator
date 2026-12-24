@@ -19,10 +19,13 @@ const server = http.createServer(app);
 const liveHub = require('./services/liveHub');
 const demoMatch = require('./services/demoMatch');
 const predictions = require('./services/predictions');
+const commentary = require('./services/commentary');
 const { authMiddleware } = require('./middleware/authMiddleware');
 liveHub.attach(server);
 mongoose.connection.once('open', () => demoMatch.start((ball) => {
     liveHub.broadcast(ball);
+        // Not awaited, so the LLM never delays the next ball
+    commentary.addCommentary(ball).catch((error) => console.error('Commentary error:', error.message));
     predictions.scoreOver(ball).catch((error) => console.error('Scoring error:', error.message));
 }));
 

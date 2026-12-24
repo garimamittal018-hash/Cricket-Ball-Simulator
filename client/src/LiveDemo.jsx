@@ -25,9 +25,15 @@ function LiveDemo() {
       socket = new WebSocket(`${WS_URL}/ws?matchId=demo${since}`);
       socket.onopen = () => setStatus('Live');
       socket.onmessage = (event) => {
-        const ball = JSON.parse(event.data);
-        lastSeq = ball.seq;
-        setBalls((old) => [ball, ...old].slice(0, 12));
+                const data = JSON.parse(event.data);
+        if (data.type === 'ball') {
+          lastSeq = data.seq;
+          setBalls((old) => [data, ...old].slice(0, 12));
+        }
+        if (data.type === 'commentary') {
+          setBalls((old) => old.map((ball) =>
+            ball.seq === data.seq ? { ...ball, commentary: data.text } : ball));
+        }
       };
       socket.onclose = () => {
         if (closed) return;
@@ -61,6 +67,7 @@ function LiveDemo() {
             {balls.map((ball) => (
               <li key={ball.seq}>
                 {ball.over}.{ball.ball} {ball.bowler} to {ball.batter}: {ballText(ball)}
+                {ball.commentary && <div style={{ color: '#56685d' }}>{ball.commentary}</div>}
               </li>
             ))}
           </ul>
