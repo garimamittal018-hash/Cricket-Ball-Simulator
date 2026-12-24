@@ -16,6 +16,10 @@ const aiRoutes=require('./routes/aiRoutes');
 
 const app = express();
 const server = http.createServer(app);
+const liveHub = require('./services/liveHub');
+const demoMatch = require('./services/demoMatch');
+liveHub.attach(server);
+mongoose.connection.once('open', () => demoMatch.start(liveHub.broadcast));
 
 const io = new Server(server, {
     cors: {
@@ -32,6 +36,7 @@ app.use(cors({
 
 app.use(express.json());
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/matches/:id/balls', liveHub.getBalls);
 app.set('trust proxy', 1);
 app.use(express.static(path.join(__dirname, 'client', 'dist')));
 
