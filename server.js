@@ -20,6 +20,8 @@ const liveHub = require('./services/liveHub');
 const demoMatch = require('./services/demoMatch');
 const predictions = require('./services/predictions');
 const commentary = require('./services/commentary');
+const demoChat = require('./services/demoChat');
+const askMatch = require('./services/askMatch');
 const { authMiddleware } = require('./middleware/authMiddleware');
 liveHub.attach(server);
 mongoose.connection.once('open', () => demoMatch.start((ball) => {
@@ -50,6 +52,9 @@ app.use(express.static(path.join(__dirname, 'client', 'dist')));
 app.get('/api/matches/:id/predictions/open', predictions.getOpenOver);
 app.post('/api/matches/:id/predictions', authMiddleware, predictions.createPrediction);
 app.get('/api/matches/:id/leaderboard', predictions.getLeaderboard);
+app.get('/api/matches/:id/chat', demoChat.getMessages);
+app.post('/api/matches/:id/chat', authMiddleware, demoChat.postMessage);
+app.post('/api/matches/:id/ask', authMiddleware, askMatch.ask);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
