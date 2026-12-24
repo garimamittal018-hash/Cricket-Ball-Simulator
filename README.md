@@ -1,4 +1,5 @@
 🏏 Cricket Ball Simulator
+Live Demo Link: https://krikbuzz-live-kllw.onrender.com
 
 A real-time cricket match simulation application built using Node.js, Express.js, MongoDB, React, and Socket.IO. The application simulates cricket matches without using any external cricket API and provides live scores, predictions, leaderboard, real-time chat, and AI-powered commentary.
 
