@@ -4,6 +4,7 @@ const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
 require('dotenv').config();
+const path = require('path');
 
 const Match = require('./models/Match');
 
@@ -31,6 +32,8 @@ app.use(cors({
 
 app.use(express.json());
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.set('trust proxy', 1);
+app.use(express.static(path.join(__dirname, 'client', 'dist')));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
