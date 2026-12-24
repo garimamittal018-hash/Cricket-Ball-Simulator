@@ -3,6 +3,9 @@ import { SERVER } from './config';
 
 const WS_URL = (SERVER || window.location.origin).replace(/^http/, 'ws');
 
+// Team 1 bats in innings 1, team 2 in innings 2 (same order as the server)
+const TEAMS = ['Mumbai Mavericks', 'Delhi Dynamos'];
+
 function ballText(ball) {
   if (ball.wicket) return 'WICKET';
   if (ball.extra === 'wide') return 'Wide';
@@ -25,7 +28,7 @@ function LiveDemo() {
       socket = new WebSocket(`${WS_URL}/ws?matchId=demo${since}`);
       socket.onopen = () => setStatus('Live');
       socket.onmessage = (event) => {
-                const data = JSON.parse(event.data);
+        const data = JSON.parse(event.data);
         if (data.type === 'ball') {
           lastSeq = data.seq;
           setBalls((old) => [data, ...old].slice(0, 12));
@@ -53,27 +56,37 @@ function LiveDemo() {
   const latest = balls[0];
 
   return (
-    <section aria-label="Live demo match" style={{ background: '#fff', borderRadius: 12, padding: 16, marginBottom: 16 }}>
-      <h2 style={{ marginTop: 0 }}>Demo match</h2>
-      <p role="status">{status}</p>
-      {!latest && <p>Waiting for the next ball...</p>}
-      {latest && (
-        <>
-          <p aria-live="polite" style={{ fontSize: 32, fontWeight: 800, margin: 0 }}>
-            {latest.totalRuns}/{latest.totalWickets} ({latest.overs} ov)
-          </p>
-          <p>Innings {latest.innings} · Run rate {latest.runRate}</p>
-          <ul style={{ paddingLeft: 18 }}>
-            {balls.map((ball) => (
-              <li key={ball.seq}>
-                {ball.over}.{ball.ball} {ball.bowler} to {ball.batter}: {ballText(ball)}
-                {ball.commentary && <div style={{ color: '#56685d' }}>{ball.commentary}</div>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
+    <>
+      <section className="score-card" aria-label="Live demo match">
+        <p className="eyebrow">CURRENT MATCH · <span role="status">{status}</span></p>
+        <h2>{TEAMS[0]} vs {TEAMS[1]}</h2>
+        {!latest && <p>Waiting for the next ball...</p>}
+        {latest && (
+          <>
+            <p className="big-score" aria-live="polite">{latest.totalRuns}<span>/{latest.totalWickets}</span></p>
+            <p className="center">{latest.overs} Overs</p>
+            <div className="stats-row">
+              <div><small>Batting</small><strong>{TEAMS[latest.innings - 1]}</strong></div>
+              <div><small>Innings</small><strong>{latest.innings}</strong></div>
+              <div><small>Run Rate</small><strong>{latest.runRate}</strong></div>
+              <div><small>Total Overs</small><strong>20</strong></div>
+            </div>
+          </>
+        )}
+      </section>
+      <section className="panel" aria-label="Ball by ball commentary">
+        <h2>Ball by ball commentary</h2>
+        {!latest && <p>No balls yet.</p>}
+        <ul className="ball-list">
+          {balls.map((ball) => (
+            <li key={ball.seq}>
+              <strong>{ball.over}.{ball.ball}</strong> {ball.bowler} to {ball.batter}: {ballText(ball)}
+              {ball.commentary && <p>{ball.commentary}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
 

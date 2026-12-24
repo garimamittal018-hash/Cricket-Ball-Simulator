@@ -1,9 +1,10 @@
+
 import { useEffect, useState } from 'react';
 import { SERVER } from './config';
 
 const BASE = `${SERVER}/api/matches/demo`;
 
-function OverPrediction({ token }) {
+function OverPrediction({ token, view }) {
   const [open, setOpen] = useState(null);
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState('');
@@ -43,28 +44,39 @@ function OverPrediction({ token }) {
     }
   };
 
+  if (view === 'board') {
+    return (
+      <section className="panel" aria-label="Leaderboard">
+        <h2>Leaderboard</h2>
+        {rows.length === 0 && <p>No predictions yet. Be the first!</p>}
+        {rows.length > 0 && (
+          <table className="board">
+            <thead><tr><th>Rank</th><th>Fan</th><th>Predictions</th><th>Points</th></tr></thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={row.userId}><td>{i + 1}</td><td>{row.name}</td><td>{row.predictions}</td><td>{row.points}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section aria-label="Over predictions" style={{ background: '#fff', borderRadius: 12, padding: 16, marginBottom: 16 }}>
-      <h2 style={{ marginTop: 0 }}>Predict the next over</h2>
+    <section className="panel" aria-label="Over predictions">
+      <h2>Predict the next over</h2>
+      <p>How many runs will be scored? Correct range: 10 points. Next range: 3 points.</p>
       {!open && <p>Loading...</p>}
       {open && (
         <>
-          <p>Innings {open.innings}, over {open.over}: how many runs?</p>
+          <p><strong>Innings {open.innings}, over {open.over}</strong></p>
           {['0-5', '6-10', '11+'].map((bucket) => (
-            <button key={bucket} onClick={() => predict(bucket)} style={{ marginRight: 8, padding: '10px 18px' }}>
-              {bucket}
-            </button>
+            <button key={bucket} className="pick" onClick={() => predict(bucket)}>{bucket} runs</button>
           ))}
         </>
       )}
       <p role="status">{message}</p>
-      <h3>Leaderboard</h3>
-      {rows.length === 0 && <p>No predictions yet.</p>}
-      <ol>
-        {rows.map((row) => (
-          <li key={row.userId}>{row.name}: {row.points} pts ({row.predictions} predictions)</li>
-        ))}
-      </ol>
     </section>
   );
 }
