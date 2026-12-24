@@ -18,8 +18,13 @@ const app = express();
 const server = http.createServer(app);
 const liveHub = require('./services/liveHub');
 const demoMatch = require('./services/demoMatch');
+const predictions = require('./services/predictions');
+const { authMiddleware } = require('./middleware/authMiddleware');
 liveHub.attach(server);
-mongoose.connection.once('open', () => demoMatch.start(liveHub.broadcast));
+mongoose.connection.once('open', () => demoMatch.start((ball) => {
+    liveHub.broadcast(ball);
+    predictions.scoreOver(ball).catch((error) => console.error('Scoring error:', error.message));
+}));
 
 const io = new Server(server, {
     cors: {
@@ -39,6 +44,9 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.get('/api/matches/:id/balls', liveHub.getBalls);
 app.set('trust proxy', 1);
 app.use(express.static(path.join(__dirname, 'client', 'dist')));
+app.get('/api/matches/:id/predictions/open', predictions.getOpenOver);
+app.post('/api/matches/:id/predictions', authMiddleware, predictions.createPrediction);
+app.get('/api/matches/:id/leaderboard', predictions.getLeaderboard);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);

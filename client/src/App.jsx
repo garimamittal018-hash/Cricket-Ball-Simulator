@@ -5,6 +5,7 @@ import Chat from './chat';
 import AICommentary from './AICommentary';
 import { SERVER } from './config';
 import LiveDemo from './LiveDemo';
+import OverPrediction from './OverPrediction';
 const API = `${SERVER}/api`;
 const SOCKET_URL = SERVER || window.location.origin;
 
@@ -397,6 +398,7 @@ function App() {
       <main className="main-content">
         {message && <div className="notice">{message}</div>}
         <LiveDemo />
+        <OverPrediction token={token} />
 
         {loading && (
     <div className="loading-message" role="status">
