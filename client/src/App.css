@@ -594,3 +594,7 @@ button:disabled {
         box-sizing: border-box;
     }
 }
+.main-content { max-width: 640px; margin: 0 auto; padding: 12px; }
+.main-content input { width: 100%; padding: 10px; margin-bottom: 8px; }
+.main-content button { padding: 10px 16px; margin-bottom: 4px; }
+.main-content li { overflow-wrap: anywhere; }
