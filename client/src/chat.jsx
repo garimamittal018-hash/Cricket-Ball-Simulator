@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { SERVER } from './config';
 
-const API = 'http://localhost:5000/api';
-const SOCKET_URL = 'http://localhost:5000';
+const API = `${SERVER}/api`;
+const SOCKET_URL = SERVER || window.location.origin;
 
 export default function Chat({ matchId, token }) {
     const [messages, setMessages] = useState([]);

@@ -3,9 +3,9 @@ import { io } from "socket.io-client";
 import "./App.css";
 import Chat from './chat';
 import AICommentary from './AICommentary';
-
-const API = "http://localhost:5000/api";
-const SOCKET_URL = "http://localhost:5000";
+import { SERVER } from './config';
+const API = `${SERVER}/api`;
+const SOCKET_URL = SERVER || window.location.origin;
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem("cricketToken") || "");

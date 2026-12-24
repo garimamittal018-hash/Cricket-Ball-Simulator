@@ -13,6 +13,7 @@ const {
 
 // Register user
 router.post('/register', register);
+router.post('/signup', register);
 
 // Login user
 router.post('/login', login);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { SERVER } from './config';
 
-const API = 'http://localhost:5000/api';
+const API = `${SERVER}/api`;
 
 function AICommentary({ matchId, token }) {
     const [commentary, setCommentary] = useState([]);
