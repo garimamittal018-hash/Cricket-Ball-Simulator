@@ -11,6 +11,7 @@ function App() {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState('live');
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -74,9 +75,15 @@ function App() {
         <button className="logout-btn" onClick={logout}>Logout</button>
       </header>
       <main className="main-content">
-        <LiveDemo />
-        <OverPrediction token={token} />
-        <DemoChat token={token} />
+        <nav className="tabs" aria-label="Sections">
+          {[['live', 'Live'], ['predict', 'Predict'], ['chat', 'Chat & Ask']].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </nav>
+        {/* Hidden, not removed, so the live connection stays open */}
+        <div hidden={tab !== 'live'}><LiveDemo /></div>
+        <div hidden={tab !== 'predict'}><OverPrediction token={token} /></div>
+        <div hidden={tab !== 'chat'}><DemoChat token={token} /></div>
       </main>
     </div>
   );
