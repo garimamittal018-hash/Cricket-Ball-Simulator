@@ -11,8 +11,10 @@
   },
   "dependencies": {
     "axios": "^1.22.0",
+    "cricket-ball-simulator": "file:..",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

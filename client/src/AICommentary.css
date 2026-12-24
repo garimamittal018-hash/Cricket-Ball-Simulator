@@ -1,0 +1,56 @@
+.ai-panel {
+    background: #ffffff;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 12px;
+    color: #222;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.ai-commentary,
+.ask-match {
+    margin-top: 20px;
+}
+
+.commentary-item,
+.ai-answer {
+    background: #f3f6fa;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 8px;
+}
+
+.commentary-item p,
+.ai-answer p {
+    margin-bottom: 0;
+}
+
+.ask-match form {
+    display: flex;
+    gap: 10px;
+}
+
+.ask-match input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.ask-match button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    background: #1769aa;
+    color: white;
+    cursor: pointer;
+}
+
+.ask-match button:disabled {
+    opacity: 0.6;
+}
+
+.ai-error {
+    color: red;
+}
