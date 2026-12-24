@@ -81,19 +81,40 @@ async function bowl() {
         await Ball.deleteMany({ matchId: MATCH_ID, seq: { $lte: data.seq - KEEP_BALLS } });
     }
 }
+let busy = Promise.resolve();
+
+// One ball at a time, even when the admin and the timer bowl together
+function bowlNext() {
+    const run = busy.then(bowl);
+    busy = run.catch(() => {
+        state = null;
+    });
+    return run;
+}
+
+async function simulate(req, res) {
+    if (req.params.id !== MATCH_ID) {
+        return res.status(404).json({ message: 'Only the demo match can be simulated' });
+    }
+    try {
+        await bowlNext();
+        res.json({ message: 'One ball bowled' });
+    } catch (error) {
+        res.status(500).json({ message: 'Could not bowl a ball' });
+    }
+}
 
 function start(onBall) {
     listener = onBall;
     const tick = async () => {
         try {
-            await bowl();
+            await bowlNext();
         } catch (error) {
             console.error('Demo match error:', error.message);
-            state = null;
         }
         setTimeout(tick, BALL_EVERY_MS);
     };
     tick();
 }
 
-module.exports = { start };
+module.exports = { start, simulate };

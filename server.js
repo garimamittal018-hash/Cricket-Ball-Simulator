@@ -22,7 +22,10 @@ const predictions = require('./services/predictions');
 const commentary = require('./services/commentary');
 const demoChat = require('./services/demoChat');
 const askMatch = require('./services/askMatch');
-const { authMiddleware } = require('./middleware/authMiddleware');
+const { authMiddleware, adminMiddleware } = require('./middleware/authMiddleware');
+const User = require('./models/User');
+// Accounts made earlier had the role "user"
+mongoose.connection.once('open', () => User.updateMany({ role: 'user' }, { role: 'fan' }).catch(console.error));
 liveHub.attach(server);
 mongoose.connection.once('open', () => demoMatch.start((ball) => {
     liveHub.broadcast(ball);
@@ -55,6 +58,7 @@ app.get('/api/matches/:id/leaderboard', predictions.getLeaderboard);
 app.get('/api/matches/:id/chat', demoChat.getMessages);
 app.post('/api/matches/:id/chat', authMiddleware, demoChat.postMessage);
 app.post('/api/matches/:id/ask', authMiddleware, askMatch.ask);
+app.post('/api/matches/:id/simulate', authMiddleware, adminMiddleware, demoMatch.simulate);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);

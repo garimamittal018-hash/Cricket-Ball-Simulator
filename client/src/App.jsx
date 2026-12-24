@@ -135,7 +135,7 @@ function App() {
   async function loadMatch() {
     try {
       const data = await apiRequest("/matches");
-      const matches = Array.isArray(data) ? data : data.matches || [];
+      const matches = (Array.isArray(data) ? data : data.matches || []).filter((m) => m._id);
 
       if (matches.length > 0) {
         const latest = matches[matches.length - 1];

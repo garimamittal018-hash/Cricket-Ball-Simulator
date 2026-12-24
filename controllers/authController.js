@@ -46,7 +46,7 @@ exports.register = async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      role: 'user'
+      role: 'fan'
     });
 
     const token = generateToken(user);

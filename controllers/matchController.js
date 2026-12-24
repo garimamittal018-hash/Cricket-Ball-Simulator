@@ -17,7 +17,8 @@ exports.createMatch = async (req, res) => {
 exports.getMatches = async (req, res) => {
     try {
         const matches = await Match.find();
-        res.status(200).json(matches);
+        const demo = { id: 'demo', name: 'Demo match', teamA: 'Team A', teamB: 'Team B', status: 'LIVE' };
+        res.status(200).json([...matches, demo]);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
